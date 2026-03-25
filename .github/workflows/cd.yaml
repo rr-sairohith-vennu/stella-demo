@@ -1,0 +1,143 @@
+name: Parallel Geo Deployment
+run-name: Parallel Geo Deployment - ${{ inputs.imageTag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      geo:
+        description: "Enter geos as comma-separated values (e.g., classic,geo1,geo2,geo3)"
+        required: true
+        type: string
+        default: classic,geo2
+      imageTag:
+        description: "Specify your Image Tag"
+        required: true
+        type: string
+
+jobs:
+  pre-deployment-inspection:
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-pre-inspection.yaml@main
+    secrets: inherit
+    with:
+      default_geos: ${{ inputs.geo }}
+      environments: "dev qa1 rc1 preview prod"
+      prod_geo_order: "geo2,classic"
+      serviceName: rr-stella
+      imgTag: ${{ inputs.imageTag }}
+      runner: platformnp
+
+  pre-deployment-inspection-tailor:
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-pre-inspection-prod.yaml@main
+    secrets: inherit
+    with:
+      runner: prod-global
+
+  deploy-dev:
+    needs: [ pre-deployment-inspection, pre-deployment-inspection-tailor ]
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-nonprod.yaml@main
+    secrets: inherit
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && (startsWith(github.ref_name, 'feat') || startsWith(github.ref_name, 'bug') || startsWith(github.ref_name, 'release') || startsWith(github.ref_name, 'hotfix')) && needs.pre-deployment-inspection.outputs.is_semantic_version == 'false' }}
+    with:
+      env: dev
+      geo: '[ "classic" ]'
+      runner: platformnp
+      image_tag: ${{ inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: platformnp
+      prod_account_id: ${{ needs.pre-deployment-inspection-tailor.outputs.prod_account_id }}
+      temp_namespace: "true"
+
+  post-deployment-dev-rollout:
+    needs: deploy-dev
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.deploy-dev.result != 'skipped' && needs.deploy-dev.result != 'cancelled' }}
+    with:
+      env: dev
+
+  deploy-qa1:
+    needs: [ pre-deployment-inspection, pre-deployment-inspection-tailor ]
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-nonprod.yaml@main
+    secrets: inherit
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && !startsWith(github.ref_name, 'hotfix/') &&  ((github.event.repository.default_branch == github.ref_name) || (github.ref_name == 'main') || (needs.pre-deployment-inspection.outputs.is_semantic_version == 'true')) }}
+    with:
+      env: qa1
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_geos }}
+      runner: platformnp
+      image_tag: ${{ inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: platformnp
+      prod_account_id: ${{ needs.pre-deployment-inspection-tailor.outputs.prod_account_id }}
+
+  post-deployment-qa1-rollout:
+    needs: deploy-qa1
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.deploy-qa1.result != 'skipped' && needs.deploy-qa1.result != 'cancelled' }}
+    with:
+      env: qa1
+
+  deploy-rc1:
+    needs: [deploy-qa1, pre-deployment-inspection, pre-deployment-inspection-tailor]
+    if: ${{ (needs.deploy-qa1.result == 'success') && !startsWith(github.ref_name, 'hotfix/') }}
+    secrets: inherit
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-nonprod.yaml@main
+    with:
+      env: rc1
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_geos }}
+      runner: platformnp
+      image_tag: ${{ inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: platformnp
+      prod_account_id: ${{ needs.pre-deployment-inspection-tailor.outputs.prod_account_id }}
+
+  post-deployment-rc1-rollout:
+    needs: deploy-rc1
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.deploy-rc1.result != 'skipped' && needs.deploy-rc1.result != 'cancelled' }}
+    with:
+      env: rc1
+
+  deploy-preview:
+    if: ${{ always() && (needs.pre-deployment-inspection.outputs.is_semantic_version == 'true' || startsWith(github.ref_name, 'hotfix/')) && (needs.deploy-rc1.result == 'success' || (needs.deploy-rc1.result == 'skipped' && startsWith(github.ref_name, 'hotfix/'))) }}
+    needs: [deploy-rc1, pre-deployment-inspection, pre-deployment-inspection-tailor]
+    secrets: inherit
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-prod.yaml@main
+    with:
+      env: preview
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_geos }}
+      runner: prod-global
+      image_tag: ${{ inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: prod-global
+      nonprod_account_id: ${{ needs.pre-deployment-inspection.outputs.nonprod_account_id }}
+
+  post-deployment-preview-rollout:
+    needs: deploy-preview
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.deploy-preview.result != 'skipped' && needs.deploy-preview.result != 'cancelled' }}
+    with:
+      env: preview
+
+  deploy-prod:
+    needs: [
+      deploy-preview,
+      pre-deployment-inspection,
+      pre-deployment-inspection-tailor,
+    ]
+    if: ${{ (needs.deploy-preview.result == 'success') }}
+    secrets: inherit
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-prod.yaml@main
+    with:
+      env: prod
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_prod_geos }}
+      runner: prod-global
+      image_tag: ${{ inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: prod-global
+      nonprod_account_id: ${{ needs.pre-deployment-inspection.outputs.nonprod_account_id }}
+
+  post-deployment-prod-rollout:
+    needs: deploy-prod
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.deploy-prod.result != 'skipped' && needs.deploy-prod.result != 'cancelled' }}
+    with:
+      env: prod

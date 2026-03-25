@@ -1,0 +1,6 @@
+# This file would cause node-config to check for the environment variables
+# If they exist, they would override the values in your configuration
+server:
+  host: HOST
+  port: PORT
+  offloadModeAlwaysOn: OFFLOAD_MODE_ALWAYS_ON

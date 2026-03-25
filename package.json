@@ -1,0 +1,51 @@
+{
+  "name": "rr-scaffold-next-container-template",
+  "version": "0.0.1",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "clean": "rm -rf .next/ dist/",
+    "dev": "rr-next dev",
+    "dev:clean": "yarn clean && yarn dev",
+    "build": "rr-next build && next build",
+    "build:clean": "yarn clean && yarn build",
+    "lint": "rr-next lint",
+    "test": "rr-next test",
+    "test:watch": "yarn test --watch",
+    "start": "NODE_ENV=production node dist/server.js",
+    "validate": "concurrently \"yarn lint\" \"yarn test\"",
+    "changelog": "yarn conventional-changelog --config changelog.config.js -i CHANGELOG.md -s && git add CHANGELOG.md",
+    "prepack": "rm -rf .next/cache",
+    "update:next": "VERSION=\"${VERSION:-latest}\"; yarn add -D @rakuten-rewards/next-dev-tools@^$VERSION; yarn add @rakuten-rewards/next@^$VERSION; yarn",
+    "lockfile:deduplicate": "npx yarn-deduplicate; yarn",
+    "prepare": "husky install",
+    "test-browserstack": "yarn browserstack-node-sdk playwright test",
+    "test-automation": "yarn playwright test"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": "yarn lint"
+  },
+  "node-config": {
+    "modules": [
+      "@rakuten-rewards/next/config/module/default.yml"
+    ]
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.1",
+    "@rakuten-rewards/next-dev-tools": "^2.13.4",
+    "browserstack-node-sdk": "^1.37.0",
+    "concurrently": "^7.6.0",
+    "conventional-changelog-cli": "^2.2.2",
+    "conventional-github-releaser": "^3.1.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^13.1.2"
+  },
+  "dependencies": {
+    "@rakuten-rewards/next": "^2.13.4",
+    "@rakuten-rewards/uikit": "^5.3.1"
+  },
+  "resolutions": {
+    "babel-preset-current-node-syntax": "1.0.0"
+  },
+  "packageManager": "yarn@4.3.1"
+}

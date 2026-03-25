@@ -1,0 +1,4 @@
+# Put preview specific environment configs here to override the defaults
+deployEnv: preview
+
+assetPrefix: https://static.rakuten.com/assets/stella

@@ -1,0 +1,26 @@
+apiVersion: v3
+kind: service
+metadata:
+  name: rr-stella
+  displayName: rr-stella
+  description: "rr-stella service"
+  owner: Platform Quality
+  tags:
+    - node:20
+    - type:application
+    - role:frontend
+    - tribe:productivity-platform
+    - framework:container
+    - gha:v3.0
+  links:
+    - name: Code Repo
+      url: https://github.com/rewards-devops/rr-stella
+      type: repo
+      provider: github
+  contacts: []
+spec:
+  lifecycle: experimental
+  tier: T1
+  type: web
+  languages:
+    - js

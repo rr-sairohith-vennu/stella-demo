@@ -1,0 +1,9 @@
+apiVersion: v2
+appVersion: "1.0"
+description: A Helm chart for rr-stella service
+name: rr-stella
+version: "2.0.0"
+dependencies:
+  - name: rr-common-helm
+    version: "v1"
+    repository: "oci://511263661634.dkr.ecr.us-west-2.amazonaws.com"

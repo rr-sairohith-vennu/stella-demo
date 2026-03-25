@@ -1,0 +1,50 @@
+name: Manually Triggered Regression Integration Tests
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Base URL to run tests against.'
+        required: false
+        default: ''
+
+jobs:
+  run-tests:
+    runs-on: [platformnp]
+    env:
+      BASE_URL: ${{ github.event.inputs.url }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+    steps:
+      - name: Checkout code
+        uses: rewards-devops/gh-common-actions/checkout@main
+
+      - name: Set up Node environment
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Output CLI Versions
+        run: |
+          node -v
+          corepack -v
+          yarn -v
+
+      - name: Install dependencies
+        run: |
+          yarn install --immutable || yarn install
+
+      - name: Run tests
+        run: |
+          yarn run test-browserstack
+
+      - name: Upload testng results file
+        if: steps.integration_tests.outcome != 'skipped'
+        uses: rewards-devops/gh-common-actions/upload-artifact@main
+        with:
+          name: results
+          path: |
+            ${{ github.workspace }}/build/reports/tests/integration/test-results/junit.xml
+          retention-days: 7

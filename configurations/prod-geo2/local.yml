@@ -1,0 +1,4 @@
+# Put production specific environment configs here to override the defaults
+deployEnv: prod-geo2
+
+assetPrefix: https://static.rakuten.com/assets/stella

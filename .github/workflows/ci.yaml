@@ -1,0 +1,443 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+  release:
+    types: [published]
+
+permissions:
+  checks: write
+  contents: read
+  statuses: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: 'ci-${{ github.ref }} '
+  cancel-in-progress: true
+
+env:
+  artifactName: lcov
+  artifactPath: ./build_results/coverage
+  artifactFileName: lcov.info
+  ESLINT_REPORT_ARTIFACT_NAME: eslint-${{ github.run_id }}
+  ESLINT_REPORT_ARTIFACT_FILENAME: eslint-report.json
+  geos: "classic,geo2"
+
+jobs:
+  sonarqube-bootstrap-setup:
+    name: SonarQube Bootstrap Setup
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/sonar-bootstrap.yaml@main
+    with:
+      sonartags: 'platform-quality'
+      Dsonarvalues: '-Dsonar.verbose=false'
+    secrets: inherit
+
+  dependency-dedupe:
+    name: Dependency Dedupe
+    runs-on: [platformnp]
+    if: startsWith(github.head_ref, 'dependabot/')
+    env:
+      DEDUPE_BOT_USER: 'github-actions[bot-dedupe]'
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    outputs:
+      dedupe_completed: ${{ steps.determine_dedupe_completed.outputs.completed }}
+    steps:
+      - name: Checkout code
+        uses: rewards-devops/gh-common-actions/checkout@main
+        with:
+          ref: ${{ env.HEAD_REF }}
+          token: ${{ secrets.GH_PAT }}
+          fetch-depth: 0
+
+      - name: Verify if the last commit was made by dedupe bot
+        id: check_if_dedupe_commit
+        run: |
+          COMMIT_AUTHOR=$(git log -1 --pretty=format:'%an')
+          echo "Commit author: $COMMIT_AUTHOR"
+          if [[ "$COMMIT_AUTHOR" == "${{ env.DEDUPE_BOT_USER }}" ]]; then
+            echo "Last commit was made by ${{ env.DEDUPE_BOT_USER }}, hence dedupe was already run. Marking as deduped."
+
+            echo "dedupe_commit=true" >> $GITHUB_OUTPUT
+          else
+            echo "dedupe_commit=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Prepare npmrc and netrc
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: |
+          cat > ~/.netrc <<EOF
+          machine github.com
+            login rr-devops-bot
+            password ${{ secrets.GH_PAT }}
+          EOF
+          cat > .npmrc <<EOF
+          ${{ secrets.NPMRC }}
+          EOF
+
+      - name: Set up Node environment
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: corepack enable
+
+      - name: Output CLI Versions
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: |
+          node -v
+          corepack -v
+          yarn -v
+
+      - name: Install Dependencies
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: |
+          yarn install --immutable
+
+      - name: Run yarn dedupe
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: yarn dedupe
+
+      - name: Commit and push changes if any
+        id: perform_dedupe_commit
+        if: steps.check_if_dedupe_commit.outputs.dedupe_commit != 'true'
+        run: |
+          if [[ -n $(git status --porcelain yarn.lock) ]]; then
+            git config --global user.name '${{ env.DEDUPE_BOT_USER }}'
+            git config --global user.email '${{ env.DEDUPE_BOT_USER }}@users.noreply.github.com'
+
+            git add yarn.lock
+            git commit -m "chore: run yarn dedupe"
+            git push --no-verify origin ${{ env.HEAD_REF }}
+
+            echo "performed_dedupe=true" >> $GITHUB_OUTPUT
+          else
+            echo "yarn.lock is already up to date and deduped. No changes to commit."
+
+            echo "performed_dedupe=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Determine if dedupe is done
+        id: determine_dedupe_completed
+        run: |
+          if [[ "${{ steps.check_if_dedupe_commit.outputs.dedupe_commit }}" == "true" ]]; then
+            echo "completed=true" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.perform_dedupe_commit.outputs.performed_dedupe }}" == "true" ]]; then
+            echo "completed=false" >> $GITHUB_OUTPUT
+          else
+            echo "completed=true" >> $GITHUB_OUTPUT
+          fi
+
+  compile:
+    name: Compile
+    runs-on: [platformnp]
+    needs: [dependency-dedupe]
+    if: >-
+      always() && (
+        (
+          needs.dependency-dedupe.result == 'success' &&
+          needs.dependency-dedupe.outputs.dedupe_completed == 'true'
+        ) ||
+        (
+          needs.dependency-dedupe.result == 'skipped' ||
+          needs.dependency-dedupe.result == 'failure'
+        )
+      )
+    steps:
+      - name: Dump GitHub context
+        env:
+          GITHUB_CONTEXT: ${{ toJson(github) }}
+        run: echo "$GITHUB_CONTEXT"
+
+      - name: Checkout code
+        uses: rewards-devops/gh-common-actions/checkout@main
+        with:
+          # use custom PAT to bypass the permission issue when NPM get dependencies from our private github repos.
+          # see also: https://github.com/actions/checkout/issues/162
+          token: ${{ secrets.GH_PAT }}
+          fetch-depth: 0
+
+      - name: Prepare npmrc and netrc
+        run: |
+          cat > ~/.netrc <<EOF
+          machine github.com
+            login rr-devops-bot
+            password ${{ secrets.GH_PAT }}
+          EOF
+          cat > .npmrc <<EOF
+          @rakuten-rewards:registry=https://nexus2.corp.ebates.com/repository/npm-internal/
+          ${{ secrets.NPMRC }}
+          EOF
+
+      - name: Set up Node environment
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Output CLI Versions
+        run: |
+          node -v
+          corepack -v
+          yarn -v
+
+      - name: Install Dependencies
+        # remove the .tmp folder, which could cause merge issue when git repo deps are used
+        run: |
+          rm -rf $(yarn cache dir)/.tmp
+          for i in {1..10}
+          do
+            if [ $i -lt 10 ]
+            then
+              HUSKY=0 yarn install --immutable && break || HUSKY=0 yarn install && break || sleep 2
+            else
+              HUSKY=0 yarn install --immutable && break || HUSKY=0 yarn install && break
+            fi
+          done
+
+      - name: eslint
+        uses: reviewdog/action-eslint@v1
+        with:
+          reporter: github-check # Change reporter.
+          filter_mode: nofilter
+          eslint_flags: 'src/'
+
+      - name: Run ESLint
+        id: runEslint
+        uses: rewards-devops/gh-common-actions/action-eslint@main
+        with:
+          target: 'src/'
+
+#      - name: stylelint
+#        uses: reviewdog/action-stylelint@v1
+#        with:
+#          github_token: ${{ secrets.github_token }}
+#          reporter: github-check # Change reporter.
+#          filter_mode: nofilter
+#          stylelint_input: './**/*.{js,ts,tsx}'
+
+      - name: Yarn Test
+        id: runTests
+        uses: rewards-devops/gh-common-actions/jest-github-action@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # this is just an example, this could be any command that will trigger jest
+          test-command: "yarn test --ci --coverage"
+          coverage-comment: false
+
+      - name: Upload ESLint Report
+        if: always() && (steps.runEslint.outcome == 'success' || steps.runEslint.outcome == 'failure')
+        uses: rewards-devops/gh-common-actions/upload-artifact@main
+        with:
+          name: ${{ env.ESLINT_REPORT_ARTIFACT_NAME }}
+          path: ${{ env.ESLINT_REPORT_ARTIFACT_FILENAME }}
+          retention-days: 1
+
+      - uses: rewards-devops/gh-common-actions/upload-artifact@main
+        continue-on-error: true
+        with:
+          name: ${{ env.artifactName }}
+          path: ${{ env.artifactPath }}/${{ env.artifactFileName }}
+          retention-days: 1
+
+      - name: Report Test Results
+        uses: rewards-devops/gh-common-actions/test-reporter@main
+        if: always()
+        with:
+          name: Tests Report
+          path: ./build_results/jest-junit.xml
+          reporter: jest-junit
+          fail-on-error: true
+
+  static-analysis:
+    name: Static Analysis
+    needs: [compile]
+    if: ${{ always() && needs.compile.result == 'success' }}
+    runs-on: [platformnp]
+    steps:
+      - name: Checkout
+        uses: rewards-devops/gh-common-actions/checkout@main
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Download ESLint Report
+        uses: rewards-devops/gh-common-actions/download-artifact@main
+        continue-on-error: true
+        with:
+          name: ${{ env.ESLINT_REPORT_ARTIFACT_NAME }}
+
+      - uses: rewards-devops/gh-common-actions/download-artifact@main
+        continue-on-error: true
+        with:
+          name: ${{ env.artifactName }}
+          path: ${{ env.artifactPath }}
+
+      - name: SonarQube Scan
+        uses: rewards-devops/gh-common-actions/sonarqube-scan-action@main
+        env:
+          SONAR_TOKEN: "${{ secrets.SONAR_TOKEN }}"
+          SONAR_HOST_URL: "${{ secrets.SONAR_HOST_URL }}"
+
+      - uses: rewards-devops/gh-common-actions/delete-artifact@main
+        continue-on-error: true
+        with:
+          name: ${{ env.artifactName }}
+          token: ${{ secrets.GH_PAT }}
+
+  build-scan-publish-docker-image:
+    name: Build Scan Publish Docker Image
+    needs: [static-analysis]
+    if: ${{ always() && needs.compile.result == 'success' }}
+    runs-on: [platformnp]
+    env:
+      CI_BUILD_ARTIFACT_DIR: ci_artifacts
+      IMAGE_NAME: rr-stella
+      SERVICE_NAME: rr-stella
+    steps:
+      - uses: rewards-devops/gh-common-actions/checkout@main
+        with:
+          fetch-depth: 0
+
+      - name: Create Semantic Version
+        if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && github.event_name != 'release' && github.ref_name == 'main'
+        uses: rewards-devops/gh-common-actions/create-semantic-release@main
+        id: semantic-release
+        with:
+          branch_name: main
+          event_name: ${{ github.event_name }}
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Prepare npmrc and netrc
+        run: |
+          cat > ~/.netrc <<EOF
+          machine github.com
+            login rr-devops-bot
+            password ${{ secrets.GH_PAT }}
+          EOF
+          cat > .npmrc <<EOF
+          @rakuten-rewards:registry=https://nexus2.corp.ebates.com/repository/npm-internal/
+          ${{ secrets.NPMRC }}
+          EOF
+
+      - name: Set up Node environment
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Output CLI Versions
+        run: |
+          node -v
+          corepack -v
+          yarn -v
+
+      - name: Install Dependencies
+        # remove the .tmp folder, which could cause merge issue when git repo deps are used
+        run: |
+          rm -rf $(yarn cache dir)/.tmp
+          for i in {1..10}
+          do
+            if [ $i -lt 10 ]
+            then
+              HUSKY=0 yarn install --immutable && break || HUSKY=0 yarn install && break || sleep 2
+            else
+              HUSKY=0 yarn install --immutable && break || HUSKY=0 yarn install && break
+            fi
+          done
+
+      - name: Build
+        env:
+          CI_BUILD_ARTIFACT_DIR: ci_artifacts
+        run: |
+          #build and pack
+          yarn build
+          yarn pack --filename ${SERVICE_NAME}.tgz
+          mkdir -p ${CI_BUILD_ARTIFACT_DIR}
+          mv ${SERVICE_NAME}.tgz ${CI_BUILD_ARTIFACT_DIR}
+
+      - name: Compute Namespace and Image Tag
+        uses: rewards-devops/gh-common-actions/compute-namespace-action@main
+        id: computeNames
+
+      - name: Create AWS ECR Repo
+        uses: rewards-devops/gh-common-actions/create-ecr-repo-action@main
+        id: createEcr
+        with:
+          name: ${{ env.IMAGE_NAME }}
+
+      - name: Build Docker Image
+        id: build
+        uses: rewards-devops/gh-common-actions/docker-build-action@main
+        with:
+          serviceName: ${{ env.SERVICE_NAME }}
+          imageTag: ${{ steps.computeNames.outputs.imageTag }}
+          buildKit: "true"
+          buildKitOPTs: "--secret id=ghpat,src=$WORKSPACE/.pat"
+          extraBuildOPTs: "-f ci/deploy.Dockerfile"
+          preCommands: |
+            echo ${{ secrets.GH_PAT }} > $WORKSPACE/.pat
+
+      - name: Test image
+        uses: brpaz/structure-tests-action@v1.1.2
+        with:
+          image: ${{ steps.build.outputs.IMAGE_NAME }}
+          configFile: ci/test-Dockerfile.yml
+
+      - name: Prisma twistcli Image Scanning
+        uses: rewards-devops/gh-common-actions/scan-container-image-action@main
+        with:
+          imageId: ${{ steps.build.outputs.IMAGE_NAME }}
+          prismaAccessKey: ${{ secrets.PRISMA_CLOUD_CONTAINER_SCAN_ACCESS_KEY }}
+          prismaSecretKey: ${{ secrets.PRISMA_CLOUD_CONTAINER_SCAN_SECRET_KEY }}
+          github_token: ${{ github.token }}
+          fail_on: none
+          publish_severity: medium
+
+      - name: Publish Image
+        run: docker push ${{ steps.build.outputs.IMAGE_NAME }}
+
+      - name: Generate artifact attestation
+        uses: rewards-devops/gh-common-actions/attest-build-provenance@main
+        id: attest
+        with:
+           subject-name: ${{ steps.createEcr.outputs.repoUri }}
+           imageTag: ${{ steps.computeNames.outputs.imageTag }}
+           service_name: ${{ env.SERVICE_NAME }}
+
+      - name: Cleanup
+        if: github.event_name == 'push'
+        run: |
+          docker rmi ${IMAGE_ID} || true
+          docker rmi $(docker images -q -f dangling=true) || true
+
+      - name: Trigger CD Workflow
+        if: ${{ success() && !startsWith(github.ref_name, 'main') }}
+        run: |
+          # Determine the correct ref
+          REF=${{ github.ref }}
+          # If this is a PR, use the head branch instead of refs/pull/xx/merge
+          if [[ "$REF" == refs/pull/* ]]; then
+            REF=${{ github.event.pull_request.head.ref }}
+          fi
+          echo "Using ref: $REF"
+          curl -L -X POST \
+            https://api.github.com/repos/${{ github.repository }}/actions/workflows/cd.yaml/dispatches \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ secrets.GH_PAT }}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d '{"ref": "'"$REF"'","inputs": {"geo": "${{ env.geos }}", "imageTag": "${{ steps.computeNames.outputs.imageTag }}"}}'

@@ -1,0 +1,408 @@
+# Default values for rr-instore-web service.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+rr-common-helm:
+  lang: react
+  appName: rr-stella
+  datadog:
+    apiKey: ""
+  deployment:
+    replicas: 1
+    revisionHistoryLimit: 2
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 0
+    securityContext:
+      fsGroup: 65534
+    terminationGracePeriodSeconds: 60
+    containers:
+      app:
+        image:
+          repository: "511263661634.dkr.ecr.us-west-2.amazonaws.com/"
+          name: rr-stella
+          tag: "develop"
+          pullPolicy: "Always"
+        env:
+          - name: IMAGE_TAG
+            value: "develop"
+        lifecycle:
+          preStop:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - sleep 30
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 1000Mi
+          requests:
+            cpu: 500m
+            memory: 500Mi
+    nginxProxy:
+      enabled: true
+      lifecycle:
+          preStop:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - sleep 30
+      resources:
+        limits:
+          cpu: 50m
+          memory: 50Mi
+        requests:
+          cpu: 25m
+          memory: 25Mi
+    nodeSelector: {}
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - rr-stella
+              topologyKey: failure-domain.beta.kubernetes.io/zone
+            weight: 100
+    tolerations: []
+    ####################################################
+    ## datadog deployment are defined in this section ##
+    ####################################################
+    datadog:
+      # NOTE: appName is derived from `datadogServiceName` in `config/default.yml`. Please update the servie name there.
+      environment: "dev"
+      profiling:
+        enabled: false
+
+  #########################################
+  ## service are defined in this section ##
+  #########################################
+  service:
+    name: rr-stella
+    type: ClusterIP
+    ports:
+      - name: http
+        port: 80
+        targetPort: 8080
+    labels:
+      slot: "" # Add any additional labels here
+    annotations: {} # Add any annotations here if needed
+
+  #########################################
+  ## ingress are defined in this section ##
+  #########################################
+  ingress:
+    enabled: true
+    prefix: ""
+    class: rakutenrewards-it
+    portNumber: 80
+
+  ###########################################
+  ## configmap are defined in this section ##
+  ###########################################
+  configMaps:
+   nginx-conf:
+     embedded:
+       nginx-site.conf: |
+         server {
+           listen       8080;
+           server_name  localhost;
+ 
+           gzip on;
+           gzip_comp_level 6;
+           gzip_min_length 1024;
+           gzip_types text/plain text/css application/json application/x-javascript text/xml application/xml text/javascript application/javascript;
+ 
+           rewrite ^/index\.(do|jsp|htm)$ https://$http_host/ permanent;
+ 
+           location /nginx_status {
+             stub_status;
+             access_log off;
+           }
+ 
+           location /ping {
+             access_log off;
+             proxy_pass http://[::1]:3000;
+           }
+ 
+           location /assets/instore/web/_next/static {
+             alias /assets;
+             expires max;
+ 
+             location ~* \.(eot|ttf|woff|woff2)$ {
+               add_header Access-Control-Allow-Origin *;
+               add_header Access-Control-Allow-Methods *;
+             }
+           }
+ 
+           location /static {
+             alias /static;
+             access_log off;
+           }
+ 
+           location /internal {
+             access_log off;
+             add_header Cache-Control 'no-cache';
+             alias /internal;
+           }
+ 
+           location / {
+             proxy_set_header Host $host;
+             proxy_set_header X-Forwarded-Proto $scheme;
+             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+             proxy_pass http://[::1]:3000;
+           }
+         }
+       nginx.conf: |
+         user  nginx;
+         worker_processes  auto;
+ 
+         error_log  /var/log/nginx/error.log warn;
+         pid        /var/run/nginx.pid;
+ 
+         events {
+             worker_connections  1024;
+         }
+ 
+         http {
+             include       /etc/nginx/mime.types;
+             default_type  application/octet-stream;
+ 
+             # default Ebates Log Format
+             log_format main '{'
+                 '"weblog":' '{'
+                     '"Origin": "$http_origin",'
+                     '"ClientIP": "$remote_addr",'
+                     '"CDN-Originated": "$http_cdn_originated",'
+                     '"True-Client-IP": "$http_true_client_ip",'
+                     '"EventTime": "$time_local",'
+                     '"HostHeader": "$http_host",'
+                     '"Request": "$request",'
+                     '"HttpStatusCode": "$status",'
+                     '"Size": $body_bytes_sent,'
+                     '"Referer": "$http_referer",'
+                     '"UserAgent": "$http_user_agent",'
+                     '"Cookie": "$http_cookie",'
+                     '"RequestTime": $request_time,'
+                     '"NetworkBytesIn": $request_length,'
+                     '"NetworkBytesOut": $bytes_sent,'
+                     '"GDPRCountry": "$http_x_gdprcountry",'
+                     '"GeoState": "$http_x_geostate",'
+                     '"GeoCountry": "$http_x_geocountry",'
+                     '"GeoISP": "$http_x_geoisp",'
+                     '"GeoProxy": "$http_x_geoproxy",'
+                     '"GeoCity": "$http_x_geocity",'
+                     '"SigSciTags": "$http_x_sigsci_tags",'
+                     '"HttpProto": "$http_x_forwarded_proto",'
+                     '"Challenge": "$http_x_challenge",'
+                     '"Defense": "$http_defense",'
+                     '"Banned": "$http_banned",'
+                     '"DeviceType": "$http_device_type"'
+                 '}'
+             '}';
+ 
+             access_log  /var/log/nginx/access.log  main;
+ 
+             large_client_header_buffers 4 16k;
+             sendfile        on;
+             #tcp_nopush     on;
+ 
+             keepalive_timeout  65;
+             #gzip  on;
+ 
+             include /etc/nginx/conf.d/*.conf;
+         }
+
+
+  ################################################
+  ## network policy are defined in this section ##
+  ###############################################
+  networkPolicy:
+    enabled: true
+    override: true
+    policies:
+    - name: deny-all-ingress
+      policyTypes:
+        - Ingress
+    - name: deny-all-egress
+      policyTypes:
+        - Egress
+
+    - name: allow-https-egress
+      policyTypes:
+        - Egress
+      egress:
+        - ports:
+            - port: 443
+              protocol: TCP
+            - port: 80
+              protocol: TCP
+            - port: 8080
+              protocol: TCP
+        - to:
+          - namespaceSelector: {}
+    - name: allow-dns-egress
+      policyTypes:
+        - Egress
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+        - to:
+          - namespaceSelector:
+              matchLabels:
+                name: kube-system
+          - podSelector:
+              matchLabels:
+                k8s-app: kube-dns
+    - name: allow-metadata-egress
+      policyTypes:
+        - Egress
+      egress:
+        - ports:
+            - port: 8181
+              protocol: TCP
+        - to:
+          - namespaceSelector:
+              matchLabels:
+                role: kube-system
+    - name: network-monitoring
+      policyTypes:
+        - Ingress
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  role: monitoring
+    - name: network-nginx-ingress
+      policyTypes:
+        - Ingress
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  role: kube-system
+            - podSelector:
+                matchLabels:
+                  app: nginx-ingress
+                  component: controller
+    - name: allow-datadog-ingress
+      policyTypes:
+        - Ingress
+      ingress:
+        - from:
+            - ipBlock:
+                cidr: "172.24.176.0/22"
+          ports:
+            - port: 3000
+              protocol: TCP
+    - name: allow-datadog-egress
+      policyTypes:
+        - Egress
+      egress:
+        - to:
+          - ipBlock:
+              cidr: "172.24.176.0/22"
+        - ports:
+          - port: 8125
+            protocol: UDP
+          - port: 8126
+            protocol: TCP
+  
+  ######################################
+  ## jobs are defined in this section ##
+  ######################################
+  jobs:
+    content-sync:
+      enabled: true
+      metadata:
+        annotations:
+          "helm.sh/hook": post-install,pre-upgrade
+          "helm.sh/hook-weight": "-5"
+          "helm.sh/hook-delete-policy": before-hook-creation
+      serviceAccountName: content-sync-sa
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - name: assets
+        emptyDir: {}
+      backoffLimit: 3
+      initContainers:
+        - name: static
+          image:
+            repository: "{{ .Values.deployment.containers.app.image.repository }}"
+            name: "{{ .Values.deployment.containers.app.image.name }}"
+            tag: "{{ .Values.deployment.containers.app.image.tag }}"
+            imagePullPolicy: Always
+          volumeMounts:
+            - name: assets
+              mountPath: /content
+          command: [ "sh", "-c" ]
+          args: [ "mkdir -p /content/assets/_next/static/ && cp -a /app/.next/static/. /content/assets/_next/static/ && ls -alR /content" ]
+        - name: source-maps
+          image:
+            repository: "{{ .Values.deployment.containers.app.image.repository }}"
+            name: "{{ .Values.deployment.containers.app.image.name }}"
+            tag: "{{ .Values.deployment.containers.app.image.tag }}"
+            imagePullPolicy: Always
+          env:
+            - name: DATADOG_API_KEY
+              value: "{{ .Values.datadog.apiKey }}"
+          volumeMounts:
+            - name: assets
+              mountPath: /content
+          command: [ "sh", "-c" ]
+          args:
+            - >-
+              npx @datadog/datadog-ci@^2 sourcemaps upload /content/assets/_next --disable-git --service=<no value> --release-version=<no value> --minified-path-prefix=<no value> --repository-url=<no value> &&
+              [ -d "/content/assets/_next" ] && find "/content/assets/_next" -type f -iname "*.js.map" -delete 2>/dev/null || echo "Source maps in '/content/assets/_next' not found."
+      containers:
+        - name: content-sync
+          image:
+            repository: "{{ .Values.deployment.containers.app.image.repository }}"
+            name: aws-cli
+            tag: 2.4.18
+            imagePullPolicy: Always
+          volumeMounts:
+            - mountPath: /content
+              name: assets
+          command:
+            - sh
+            - -c
+          args:
+            - aws sts get-caller-identity && aws s3 cp /content/assets/
+              s3://rr-stella-nonprod-s3-bucket/docroot/assets/stella/ --recursive
+              --region us-west-2
+
+  ######################################
+  ## hpa are defined in this section ##
+  ######################################
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 1
+    targetCPUUtilizationPercentage: 60
+
+  #################################################
+  ## service account are defined in this section ##
+  #################################################
+  serviceAccount:
+    enabled: true
+    customized:
+      content-sync-sa:
+        iamRole: "arn:aws:iam::{{ .Values.awsAccountId }}:role/content-sync-irsa"
+
+  #########################################
+  ## pdb are defined in this section ##
+  #########################################
+  pdb:
+    enabled: false
+    minAvailable: "25%"

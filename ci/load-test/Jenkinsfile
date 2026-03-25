@@ -1,0 +1,161 @@
+pipeline {
+    agent {
+        kubernetes {
+            label 'rr-stella-load-runner'
+            defaultContainer 'load-runner'
+            yaml """
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: rr-stella-load-runner
+spec:
+  containers:
+  - name: load-runner
+    image: 511263661634.dkr.ecr.us-west-2.amazonaws.com/loadtest-runner:2.1.0
+    imagePullPolicy: "Always"
+    command:
+    - cat
+    tty: true
+    resources:
+      requests:
+        memory: "5G"
+        cpu: 3
+      limits:
+        memory: "6G"
+        cpu: 4
+    env:
+# JVM_ARGS for jmeter
+      - name: JVM_ARGS
+        value: "-Xms2g -Xmx4g"
+  nodeSelector:
+    node.kubernetes.io/type: spot
+  tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "loadtest"
+    effect: "NoSchedule"
+"""
+        }
+    }
+
+    parameters {
+        choice(name: 'PROTOCOL', choices: ['https', 'http'], description: 'Test request protocol')
+
+        string(name: 'HOST', defaultValue: 'rr-stella-qa1.shared-np.rr-it.com', description: 'Test host', trim: true)
+
+        string(name: 'PATHNAME', defaultValue: '/', description: 'Test path', trim: true)
+
+        string(name: 'THREADS', defaultValue: '2', description: 'Num of threads to run the load test', trim: true)
+
+        string(name: 'DURATION', defaultValue: '120', description: 'Test run duration in seconds', trim: true)
+
+        string(name: 'REPORTING_SLACK_CHANNEL', defaultValue: '', description: 'Slack channel to post build status to; update `ci/load-test/Jenkinsfile` params for default', trim: true)
+    }
+
+    environment {
+        PROJECT_NAME = "rr-stella"
+    }
+
+    stages {
+        stage("Prepare") {
+            steps {
+                script {
+                    env.DATE = currentBuild.startTimeInMillis
+                    env.DATA_DIR = WORKSPACE
+                    env.WARMUP_DURATION = env.WARMUP_DURATION ?: 5
+                    // default the build status to success
+                    currentBuild.result = 'SUCCESS'
+
+                    wrap([$class: 'BuildUser']) {
+                      env.BUILD_USER = BUILD_USER
+                      env.BUILD_USER_ID = BUILD_USER_ID
+                    }
+                }
+            }
+        }
+
+        stage("Run LT - Warmup") {
+            when { equals expected: 'SUCCESS', actual: currentBuild.result }
+            steps {
+                sh '''
+                curl -I $PROTOCOL://$HOST$PATHNAME
+                mkdir -p load-test-results
+                time jmeter -j warmup.log -n -t ci/load-test/test-plan.jmx -Jprotocol="$PROTOCOL" -JtestDuration="${WARMUP_DURATION}" -Jhost="$HOST" -Jpathname="${PATHNAME}" -Jport="$PORT" -l load-test-results/warmup.jtl
+                '''
+                sleep time: 10, unit: 'SECONDS'
+            }
+        }
+
+        stage("Run LT") {
+            when { equals expected: 'SUCCESS', actual: currentBuild.result }
+            steps {
+                sh '''
+                time jmeter -j lt.log -n -t ci/load-test/test-plan.jmx -JgroupThreads="$THREADS" -JtestDuration="$DURATION" -Jprotocol="$PROTOCOL" -Jhost="$HOST" -Jpathname="${PATHNAME}" -Jport="$PORT" -l load-test-results/${PROJECT_NAME}-load-test-$DATE.jtl
+                ls */*
+                '''
+            }
+        }
+         stage("Generate reports") {
+            when { equals expected: 'SUCCESS', actual: currentBuild.result }
+            steps {
+                sh '''
+                jmeter -g load-test-results/${PROJECT_NAME}-load-test-$DATE.jtl -o load-test-results/${PROJECT_NAME}-load-test-$DATE
+                '''
+
+                sh '''
+                cd load-test-results/
+                tar -zcf ${PROJECT_NAME}-load-test-report-$DATE.tar.gz ${PROJECT_NAME}-load-test-$DATE
+                tar -zcf jtl-$DATE.tar.gz *.jtl
+                '''
+            }
+         }
+    }
+
+    post {
+        success {
+            script {
+                if (env.REPORTING_SLACK_CHANNEL) {
+                    // send deploy success notifications
+                    slackSend(
+                        color: '#00FF00',
+                        channel: env.REPORTING_SLACK_CHANNEL,
+                        message: "*LOAD TEST COMPLETE* \r\n Report: ${env.JOB_URL}Load_20Test_20Report/ \r\n *Job Name:* ${env.JOB_NAME} \r\n *Build Number:* [${env.BUILD_NUMBER}] \r\n *Build URL:* ${env.BUILD_URL} \r\n *Started By:* ${env.BUILD_USER} (${env.BUILD_USER_ID}) :fastparrot: :yay: :hooray: :tada: :corgiexcite:"
+                    )
+                }
+            }
+        }
+
+        failure {
+            script {
+                if (env.REPORTING_SLACK_CHANNEL) {
+                    // send deploy failed notifications
+                    slackSend(
+                        color: '#FF0000',
+                        channel: env.REPORTING_SLACK_CHANNEL,
+                        message: "*LOAD TEST FAILED* \r\n *Job Name:* ${env.JOB_NAME} \r\n *Build Number:* [${env.BUILD_NUMBER}] \r\n *Build URL:* ${env.BUILD_URL} \r\n *Started BY:* ${env.BUILD_USER} (${env.BUILD_USER_ID}) :peterparker-cry: :sadparrot: :noo: :troll: :trollolol:"
+                    )
+                }
+            }
+        }
+
+        always {
+            script {
+                if (fileExists('load-test-results')){
+                    sh 'tar -zcvf results.tgz load-test-results/'
+                    archiveArtifacts 'results.tgz'
+                }
+            }
+
+            // publish html
+            publishHTML target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: false,
+                keepAll: true,
+                reportDir: "load-test-results/${PROJECT_NAME}-load-test-$DATE",
+                reportFiles: 'index.html,summary.html',
+                reportName: 'Load Test Report'
+          ]
+        }
+    }
+}

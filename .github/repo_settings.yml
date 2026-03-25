@@ -1,0 +1,9 @@
+branches:
+  # see the detail fields of github branch protection rule https://docs.github.com/en/rest/reference/repos#update-branch-protection
+  main:
+    required_pull_request_reviews:
+      required_approving_review_count: 1
+    required_status_checks:
+      contexts:
+        # must pass the 'Build' job defined in .github/workflows/ci.yaml
+        - Build Scan Publish Docker Image

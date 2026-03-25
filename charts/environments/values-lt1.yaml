@@ -1,0 +1,13 @@
+rr-common-helm:
+  awsAccountId: "511263661634"
+  environment: lt1
+  deployment:
+    volumes:
+      - name: react-conf-volume
+        configMap:
+          name: rr-stella-lt1-config
+  pdb:
+    enabled: true
+
+global:
+  domainSuffix: shared-np.rr-it.com

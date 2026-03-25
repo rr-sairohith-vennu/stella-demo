@@ -1,0 +1,8 @@
+# build and stats directories
+coverage
+build
+dist
+es
+target
+.next
+../../package.json

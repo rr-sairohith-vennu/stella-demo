@@ -1,0 +1,85 @@
+name: Parallel Geo Deployment Rollback
+run-name: Parallel Geo Rollback to ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      geo:
+        description: "Enter geos as comma-separated values (e.g., classic,geo1,geo2,geo3)"
+        required: true
+        type: string
+        default: classic,geo2
+      imageTag:
+        description: "Specify your Image Tag you want to rollback"
+        required: true
+        type: string
+      environment:
+        description: "Select environment for rollback"
+        required: true
+        type: choice
+        options:
+          - qa1
+          - rc1
+          - lt1
+          - preview
+          - prod
+
+jobs:
+  pre-deployment-inspection:
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-pre-inspection.yaml@main
+    secrets: inherit
+    with:
+      default_geos: ${{ inputs.environment != 'lt1' && inputs.geo || 'classic' }}
+      environments: ${{ inputs.environment }}
+      prod_geo_order: ${{ inputs.environment == 'lt1' && 'classic' || inputs.geo }}
+      serviceName: rr-stella
+      imgTag: ${{ github.event.inputs.imageTag }}
+      runner: platformnp
+
+  pre-deployment-inspection-tailor:
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-pre-inspection-prod.yaml@main
+    secrets: inherit
+    with:
+      runner: prod-global
+
+  rollback-nonprod:
+    needs: [ pre-deployment-inspection, pre-deployment-inspection-tailor ]
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-nonprod.yaml@main
+    secrets: inherit
+    if: ${{ (github.event.inputs.environment != 'prod' && github.event.inputs.environment != 'preview') && github.event_name == 'workflow_dispatch' }}
+    with:
+      env: ${{ github.event.inputs.environment }}
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_geos }}
+      runner: platformnp
+      image_tag: ${{ github.event.inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: platformnp
+      prod_account_id: ${{ needs.pre-deployment-inspection-tailor.outputs.prod_account_id }}
+
+  post-deployment-rollout:
+    needs: rollback-nonprod
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.rollback-nonprod.result != 'skipped' && needs.rollback-nonprod.result != 'cancelled' }}
+    with:
+      env: ${{ github.event.inputs.environment }}
+
+  # prod environment is handled separately
+  rollback-prod:
+    if: ${{ (github.event.inputs.environment == 'prod' || github.event.inputs.environment == 'preview') && ( startsWith(github.ref_name, 'hotfix/') || needs.pre-deployment-inspection.outputs.is_semantic_version == 'true') }} &&  ${{ github.event_name == 'workflow_dispatch' }}
+    secrets: inherit
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/helm-upgrade-prod.yaml@main
+    with:
+      env: ${{ github.event.inputs.environment }}
+      geo: ${{ needs.pre-deployment-inspection.outputs.formatted_prod_geos }}
+      runner: prod-global
+      image_tag: ${{ github.event.inputs.imageTag }}
+      service_name: ${{ needs.pre-deployment-inspection.outputs.serviceName }}
+      cluster_name: prod-global
+      nonprod_account_id: ${{ needs.pre-deployment-inspection.outputs.nonprod_account_id }}
+
+  post-deployment-prod-rollout:
+    needs: rollback-prod
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/post-deployment-rollout.yaml@main
+    if: ${{ always() && needs.rollback-prod.result != 'skipped' && needs.rollback-prod.result != 'cancelled' }}
+    with:
+      env: ${{ github.event.inputs.environment }}

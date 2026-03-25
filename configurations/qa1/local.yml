@@ -1,0 +1,4 @@
+# Put qa specific environment configs here to override the defaults
+deployEnv: qa1
+
+assetPrefix: https://qa-static.rakuten.com/assets/stella

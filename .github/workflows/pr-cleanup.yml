@@ -1,0 +1,14 @@
+name: PR based deployment cleanup
+
+on:
+  pull_request:
+    types: [ closed ]
+
+jobs:
+  cleanup-pr:
+    uses: rewards-devops/gh-reusable-workflows/.github/workflows/pr-cleanup.yaml@main
+    secrets: inherit
+    with:
+      runner: platformnp
+      service_name: rr-stella
+      cluster_name: platformnp

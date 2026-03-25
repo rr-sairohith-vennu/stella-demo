@@ -1,0 +1,44 @@
+# See https://help.github.com/ignore-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+
+# local config
+config/local.yml
+local.json
+
+# testing
+coverage
+build_results
+eslint-report.json
+playwright-report/*
+blob-report/*
+playwright/.cache/*
+test-results
+browserstackSetupConfig.json
+log
+
+# build directories
+.tmp
+.next
+dist
+
+# editor
+.idea
+.vscode
+
+# misc
+.DS_Store
+
+# logs
+logs
+*.log
+
+# Yarn v4 files
+.yarn/*
+!.yarn/cache
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions

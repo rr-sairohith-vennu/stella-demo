@@ -1,0 +1,2 @@
+# Put dev specific environment configs here to override the defaults
+deployEnv: dev

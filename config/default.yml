@@ -1,0 +1,9 @@
+# Defines the static assets prefix. It could be a CDN url in production.
+assetPrefix: /assets/stella
+
+# Datadog
+datadogServiceName: rr-stella
+
+# Client identifier when calling APIs. Prefer code name to real project name, as it's public.
+# Leave it to empty if there is no need to differentiate clients.
+clientAgent: rr-stella

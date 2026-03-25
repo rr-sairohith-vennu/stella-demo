@@ -1,0 +1,12 @@
+schemaVersion: '2.0.0'
+fileExistenceTests:
+  - name: '/bootstrap'
+    path: '/bootstrap'
+    shouldExist: true
+    uid: 0
+    gid: 0
+    isExecutableBy: 'other'
+  - name: 'Permission of /app'
+    path: '/app/'
+    shouldExist: true
+    uid: 0

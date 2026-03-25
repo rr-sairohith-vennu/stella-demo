@@ -1,0 +1,32 @@
+rr-common-helm:
+  awsAccountId: "511263661634"
+  environment: prod
+  deployment:
+    volumes:
+      - name: react-conf-volume
+        configMap:
+          name: rr-stella-prod-config
+  jobs:
+    content-sync:
+      containers:
+        - name: content-sync
+          image:
+            repository: "{{ .Values.deployment.containers.app.image.repository }}"
+            name: aws-cli
+            tag: 2.4.18
+            imagePullPolicy: Always
+          volumeMounts:
+            - mountPath: /content
+              name: assets
+          command:
+            - sh
+            - -c
+          args:
+            - aws sts get-caller-identity && aws s3 cp /content/assets/
+              s3://rr-stella-prod-s3-bucket/docroot/assets/stella/ --recursive
+              --region us-west-2
+  pdb:
+    enabled: true
+
+global:
+  domainSuffix: shared.rr-it.com

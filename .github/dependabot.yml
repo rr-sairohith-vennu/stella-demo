@@ -1,0 +1,74 @@
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: "packages/template/"
+    schedule:
+      interval: weekly
+      time: '00:00'
+      day: 'sunday'
+      timezone: 'America/Los_Angeles'
+    open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: docker/library/node
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: docker
+    directory: "packages/template/ci/"
+    schedule:
+      interval: weekly
+      time: '00:00'
+      day: 'sunday'
+      timezone: 'America/Los_Angeles'
+    open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: docker/library/node
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+      time: '00:00'
+      day: 'sunday'
+      timezone: 'America/Los_Angeles'
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    ignore:
+      - dependency-name: '@rakuten-rewards/*'
+  - package-ecosystem: npm
+    target-branch: main # HACK!!! see https://github.com/dependabot/dependabot-core/issues/1778#issuecomment-1988140219
+    directory: '/'
+    schedule:
+      interval: daily
+      time: '00:00'
+      timezone: 'America/Los_Angeles'
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    groups:
+      Rakuten-Rewards-Dependencies:
+        patterns:
+          - '@rakuten-rewards/*'
+        update-types:
+          - minor
+          - patch
+    allow:
+      - dependency-name: '@rakuten-rewards/*'
+        dependency-type: all
+    ignore:
+      - dependency-name: '@rakuten-rewards/*'
+        update-types:
+          - version-update:semver-major
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      time: '00:00'
+      day: 'sunday'
+      timezone: 'America/Los_Angeles'
+  - package-ecosystem: github-actions
+    directory: "packages/template/"
+    schedule:
+      interval: weekly
+      time: '00:00'
+      day: 'sunday'
+      timezone: 'America/Los_Angeles'

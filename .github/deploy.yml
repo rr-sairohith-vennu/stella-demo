@@ -1,0 +1,243 @@
+dev:
+  auto_deploy_on: refs/heads/main
+  required_contexts: ["Build Scan Publish Docker Image"]
+  environment: dev
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-dev
+    subdomain: rr-stella-dev
+    targetNamespace: rr-stella-dev
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: ""
+
+feat:
+  # Set the transient environment flag to let GitHub and Deliverybot know that
+  # this environment should be destroyed when the PR is closed.
+  transient_environment: true
+  production_environment: false
+
+  # Dynamic environment name. The environment will look like pr123.
+  environment: pr${{ pr }}
+  # task is used as the runner selector
+  task: nonprod
+  auto_deploy_on: pr
+  ignore_draft: false
+  ignore_refs:
+    - dependabot/.*
+  required_contexts: ["Build Scan Publish Docker Image"]
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    subdomain: ""
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: ""
+
+lt:
+  environment: lt
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-lt
+    subdomain: rr-stella-lt
+    targetNamespace: rr-stella-lt
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-nonprod-s3-bucket"
+
+preview:
+  environment: preview
+  # task is used as the runner selector
+  task: prod
+  production_environment: true
+  auto_merge: false
+  payload:
+    clusterName: prod-global
+    domainSuffix: shared.rr-it.com
+    helmRelName: rr-stella-preview
+    subdomain: rr-stella-preview
+    targetNamespace: rr-stella-preview
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 1
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-prod-s3-bucket"
+
+preview-geo2:
+  environment: preview-geo2
+  # task is used as the runner selector
+  task: prod
+  production_environment: true
+  auto_merge: false
+  payload:
+    clusterName: prod-global
+    domainSuffix: shared.rr-it.com
+    helmRelName: rr-stella-preview-geo2
+    subdomain: rr-stella-preview-geo2
+    targetNamespace: rr-stella-preview-geo2
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 1
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-prod-s3-bucket"
+
+prod:
+  environment: prod
+  production_environment: true
+  # task is used as the runner selector
+  task: prod
+  auto_merge: false
+  payload:
+    clusterName: prod-global
+    domainSuffix: shared.rr-it.com
+    helmRelName: rr-stella-prod
+    subdomain: rr-stella-prod
+    targetNamespace: rr-stella-prod
+    imageTag: ""
+    minReplicas: 3
+    maxReplicas: 3
+    datadogReplicas: 1
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-prod-s3-bucket"
+
+prod-geo2:
+  environment: prod-geo2
+  production_environment: true
+  # task is used as the runner selector
+  task: prod
+  auto_merge: false
+  payload:
+    clusterName: prod-global
+    domainSuffix: shared.rr-it.com
+    helmRelName: rr-stella-prod-geo2
+    subdomain: rr-stella-prod-geo2
+    targetNamespace: rr-stella-prod-geo2
+    imageTag: ""
+    minReplicas: 3
+    maxReplicas: 3
+    datadogReplicas: 1
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-prod-s3-bucket"
+
+qa1:
+  auto_deploy_on: refs/heads/main
+  required_contexts: ["Build Scan Publish Docker Image"]
+  environment: qa1
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-qa1
+    subdomain: rr-stella-qa1
+    targetNamespace: rr-stella-qa1
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: ""
+
+qa1-geo1:
+  auto_deploy_on: refs/heads/main
+  required_contexts: ["Build Scan Publish Docker Image"]
+  environment: qa1-geo1
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-qa1-geo1
+    subdomain: rr-stella-qa1-geo1
+    targetNamespace: rr-stella-qa1-geo1
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: ""
+
+qa1-geo2:
+  auto_deploy_on: refs/heads/main
+  required_contexts: ["Build Scan Publish Docker Image"]
+  environment: qa1-geo2
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-qa1-geo2
+    subdomain: rr-stella-qa1-geo2
+    targetNamespace: rr-stella-qa1-geo2
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: ""
+
+rc1:
+  environment: rc1
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-rc1
+    subdomain: rr-stella-rc1
+    targetNamespace: rr-stella-rc1
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-nonprod-s3-bucket"
+
+rc1-geo2:
+  environment: rc1-geo2
+  # task is used as the runner selector
+  task: nonprod
+  production_environment: false
+  auto_merge: false
+  payload:
+    clusterName: platformnp
+    domainSuffix: shared-np.rr-it.com
+    helmRelName: rr-stella-rc1-geo2
+    subdomain: rr-stella-rc1-geo2
+    targetNamespace: rr-stella-rc1-geo2
+    imageTag: ""
+    minReplicas: 1
+    maxReplicas: 1
+    datadogReplicas: 0
+    # leave s3 empty to disable content-sync
+    s3: "rr-stella-nonprod-s3-bucket"

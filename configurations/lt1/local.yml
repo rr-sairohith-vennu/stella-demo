@@ -1,0 +1,4 @@
+# Put lt specific environment configs here to override the defaults
+deployEnv: lt
+
+assetPrefix: https://qa-static.rakuten.com/assets/stella

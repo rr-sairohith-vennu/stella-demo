@@ -1,0 +1,15 @@
+rr-common-helm:
+  awsAccountId: "511263661634"
+  environment: dev
+  deployment:
+    volumes:
+      - name: react-conf-volume
+        configMap:
+          name: rr-stella-dev-config
+
+  jobs:
+    content-sync:
+      enabled: false
+
+global:
+  domainSuffix: shared-np.rr-it.com
