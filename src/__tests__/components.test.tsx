@@ -64,9 +64,9 @@ describe('Sidebar', () => {
 
   it('collapses sidebar on toggle', () => {
     const { getByLabelText } = render(<Sidebar onNewChat={jest.fn()} />);
-    const toggleBtn = getByLabelText('Collapse');
+    const toggleBtn = getByLabelText('Collapse sidebar');
     fireEvent.click(toggleBtn);
-    expect(getByLabelText('Expand')).toBeTruthy();
+    expect(getByLabelText('Expand sidebar')).toBeTruthy();
   });
 
   it('shows example chats', () => {

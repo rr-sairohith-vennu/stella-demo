@@ -44,8 +44,8 @@
   "dependencies": {
     "@rakuten-rewards/next": "^2.13.4",
     "@rakuten-rewards/uikit": "^5.3.1",
-    "@tailwindcss/postcss": "^4.2.2",
-    "tailwindcss": "^4.2.2"
+    "autoprefixer": "^10.4.27",
+    "tailwindcss": "3"
   },
   "resolutions": {
     "babel-preset-current-node-syntax": "1.0.0"

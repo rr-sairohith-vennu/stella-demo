@@ -42,3 +42,4 @@ logs
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions.env.local
+.env.local

@@ -95,3 +95,14 @@ describe('chat', () => {
     expect(res._isEndCalled()).toBe(true);
   });
 });
+
+describe('colors', () => {
+  it('exports the correct color values', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { PURPLE, PURPLE_DARK, PURPLE_MUTED, SURFACE } = require('../colors');
+    expect(PURPLE).toBe('#7A1FA2');
+    expect(PURPLE_DARK).toBe('#5E1880');
+    expect(PURPLE_MUTED).toBe('#F3E8FA');
+    expect(SURFACE).toBe('#FAFAFB');
+  });
+});

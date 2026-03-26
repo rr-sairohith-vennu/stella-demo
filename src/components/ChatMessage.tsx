@@ -8,7 +8,7 @@ export default function ChatMessage({ role, content }: ChatMessageProps) {
   return (
     <div className={`flex gap-4 py-6 ${isAssistant ? 'items-start' : 'items-start justify-end'}`}>
       {isAssistant && (
-        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center mt-0.5">
+        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#F3E8FA] flex items-center justify-center mt-0.5">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
           </svg>
