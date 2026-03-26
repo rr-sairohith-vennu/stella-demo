@@ -27,6 +27,11 @@ rr-common-helm:
         env:
           - name: IMAGE_TAG
             value: "develop"
+          - name: RAKUTEN_AI_GATEWAY_KEY
+            valueFrom:
+              secretKeyRef:
+                name: rr-stella-secrets
+                key: RAKUTEN_AI_GATEWAY_KEY
         lifecycle:
           preStop:
             exec:
@@ -157,6 +162,9 @@ rr-common-helm:
              proxy_set_header X-Forwarded-Proto $scheme;
              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
              proxy_pass http://[::1]:3000;
+             proxy_buffering off;
+             proxy_read_timeout 600s;
+             proxy_send_timeout 600s;
            }
          }
        nginx.conf: |
