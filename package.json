@@ -38,7 +38,8 @@
     "conventional-changelog-cli": "^2.2.2",
     "conventional-github-releaser": "^3.1.5",
     "husky": "^9.1.7",
-    "lint-staged": "^13.1.2"
+    "lint-staged": "^13.1.2",
+    "node-mocks-http": "^1.17.2"
   },
   "dependencies": {
     "@rakuten-rewards/next": "^2.13.4",
