@@ -4,6 +4,9 @@ import healthcheck from '../pages/api/healthcheck';
 import readiness from '../pages/api/readiness';
 import chat from '../pages/api/chat';
 import { makeStream } from '../test-utils';
+import {
+  PURPLE, PURPLE_DARK, PURPLE_MUTED, SURFACE,
+} from '../colors';
 
 describe('healthcheck', () => {
   it('returns 200 OK', () => {
@@ -95,10 +98,6 @@ describe('chat', () => {
     expect(res._isEndCalled()).toBe(true);
   });
 });
-
-import {
-  PURPLE, PURPLE_DARK, PURPLE_MUTED, SURFACE,
-} from '../colors';
 
 describe('colors', () => {
   it('exports the correct color values', () => {
