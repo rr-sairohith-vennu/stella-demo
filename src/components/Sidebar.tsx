@@ -18,6 +18,7 @@ export default function Sidebar({ onNewChat }: SidebarProps) {
       <div className="flex items-center justify-between px-3 py-4 border-b border-gray-100">
         {!collapsed && <span className="font-semibold text-gray-900 text-sm">✦ Stella</span>}
         <button
+          type="button"
           onClick={() => setCollapsed(!collapsed)}
           className={`p-1.5 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 ${collapsed ? 'mx-auto' : ''}`}
           aria-label={collapsed ? 'Expand' : 'Collapse'}
@@ -30,6 +31,7 @@ export default function Sidebar({ onNewChat }: SidebarProps) {
       </div>
       <div className="px-2 py-3">
         <button
+          type="button"
           onClick={onNewChat}
           className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-rakuten-purple text-white hover:bg-rakuten-purple-dark ${collapsed ? 'justify-center' : ''}`}
         >
@@ -46,7 +48,10 @@ export default function Sidebar({ onNewChat }: SidebarProps) {
           <ul className="space-y-0.5">
             {EXAMPLE_CHATS.map((chat) => (
               <li key={chat.id}>
-                <button className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 text-left">
+                <button
+                  type="button"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 text-left"
+                >
                   <span className="truncate">{chat.title}</span>
                 </button>
               </li>

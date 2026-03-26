@@ -23,6 +23,7 @@ export default function EmptyState({ onSuggestion }: EmptyStateProps) {
         {SUGGESTIONS.map((s) => (
           <button
             key={s}
+            type="button"
             onClick={() => onSuggestion(s)}
             className="text-left px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-600 hover:border-rakuten-purple transition-all"
           >

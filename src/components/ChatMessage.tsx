@@ -18,7 +18,8 @@ export default function ChatMessage({ role, content }: ChatMessageProps) {
         {isAssistant ? (
           <div>
             {content.split('\n').map((line, i) => (
-              <p key={i} className={line === '' ? 'mt-3' : ''}>{line}</p>
+              // eslint-disable-next-line react/no-array-index-key
+              <p key={`line-${i}`} className={line === '' ? 'mt-3' : ''}>{line}</p>
             ))}
           </div>
         ) : content}

@@ -20,6 +20,18 @@ export default function Home() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  const appendToAssistant = (id: string, text: string) => {
+    setMessages((prev) => prev.map(
+      (m) => (m.id === id ? { ...m, content: m.content + text } : m),
+    ));
+  };
+
+  const setAssistantError = (id: string) => {
+    setMessages((prev) => prev.map(
+      (m) => (m.id === id ? { ...m, content: 'Error: Could not connect to AI.' } : m),
+    ));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
@@ -31,7 +43,7 @@ export default function Home() {
     setIsLoading(true);
 
     const assistantId = `${Date.now() + 1}`;
-    setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
+    setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
 
     try {
       const res = await fetch('/api/chat', {
@@ -46,11 +58,12 @@ export default function Home() {
       const reader = responseBody.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
-      let reading = true;
 
-      while (reading) {
+      let streaming = true;
+      const processChunk = async () => {
+        if (!streaming) return;
         const { done, value } = await reader.read();
-        if (done) { reading = false; break; }
+        if (done) { streaming = false; return; }
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
@@ -59,19 +72,21 @@ export default function Home() {
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             const data = line.slice(6);
-            if (data === '[DONE]') { reading = false; break; }
+            if (data === '[DONE]') { streaming = false; break; }
             try {
               const parsed = JSON.parse(data);
               const text = parsed.choices?.[0]?.delta?.content ?? '';
-              if (text) {
-                setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, content: m.content + text } : m));
-              }
+              if (text) appendToAssistant(assistantId, text);
             } catch { /* ignore */ }
           }
         }
-      }
+
+        await processChunk();
+      };
+
+      await processChunk();
     } catch {
-      setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, content: 'Error: Could not connect to AI.' } : m));
+      setAssistantError(assistantId);
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +110,11 @@ export default function Home() {
                     <div className="flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center">
                       <span className="flex gap-0.5">
                         {[0, 1, 2].map((i) => (
-                          <span key={i} className="w-1.5 h-1.5 rounded-full bg-rakuten-purple animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
+                          <span
+                            key={i}
+                            className="w-1.5 h-1.5 rounded-full bg-rakuten-purple animate-bounce"
+                            style={{ animationDelay: `${i * 0.15}s` }}
+                          />
                         ))}
                       </span>
                     </div>
@@ -108,7 +127,12 @@ export default function Home() {
         </div>
         <div className="flex-shrink-0">
           <div className="max-w-[680px] mx-auto w-full">
-            <ChatInput input={input} onInputChange={(v: string) => setInput(v)} onSubmit={handleSubmit} isLoading={isLoading} />
+            <ChatInput
+              input={input}
+              onInputChange={(v) => setInput(v)}
+              onSubmit={handleSubmit}
+              isLoading={isLoading}
+            />
           </div>
         </div>
       </main>
