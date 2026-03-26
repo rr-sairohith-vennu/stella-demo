@@ -1,85 +1,135 @@
-import { keyframes } from '@emotion/react';
-import {
-  Box,
-  Flex,
-  Button,
-  Paragraph,
-  Link,
-  Heading,
-  Image,
-} from '@rakuten-rewards/uikit';
-import radiantLogo from '~/assets/radiant.svg';
+import React, { useState, useEffect, useRef } from 'react';
+import Sidebar from '~/components/Sidebar';
+import ChatMessage from '~/components/ChatMessage';
+import ChatInput from '~/components/ChatInput';
+import EmptyState from '~/components/EmptyState';
 
-const SpinKeyframes = keyframes`
-  0% {
-    transform: perspective(360px) rotateX(0deg) rotateY(0deg);
-  } 100% {
-    transform: perspective(360px) rotateX(0deg) rotateY(360deg);
-  }
-`;
-
-const projectName = 'rr-stella';
-
-function Home() {
-  return (
-    <Flex
-      as="header"
-      backgroundColor="palette.almostBlack"
-      minH="100vh"
-      flexDirection="column"
-      align="center"
-      justify="center"
-      color="text.inverse"
-      textAlign="center"
-    >
-      <Flex
-        as={Link}
-        href="https://rakuten-rewards-uikit-qa.clientserv-np.rr-it.com/"
-        target="_blank"
-        justify="center"
-        align="center"
-        title="Check out the Radiant Web UIKit here!"
-        color="text.inverse"
-        mb="grande"
-      >
-        <Image
-          src={radiantLogo}
-          alt="Check out the Radiant Web UIKit here!"
-          w={150}
-          animation={`${SpinKeyframes} infinite 5s linear`}
-        />
-        <Heading
-          as="h1"
-          color="palette.purple_200"
-        >
-          ADIANT
-        </Heading>
-      </Flex>
-      <Heading as="h2" mb="venti">
-        Welcome to&nbsp;
-        <Box
-          fontWeight="600"
-          as="code"
-          color="palette.purple_100"
-        >
-          {projectName}
-        </Box>
-      </Heading>
-      <Box as="article">
-        <Paragraph mb={20} textStyle="descriptorMedium">
-          To get started, edit <code>src/pages/index.tsx</code> or <code>src/pages/_app..tsx</code> and save to reload.
-        </Paragraph>
-        <Button
-          variant="secondary"
-          as={Link}
-          href="https://rakutenrewards.atlassian.net/wiki/spaces/GUILDS/pages/19586353196/Radiant+React+Web+Development+Playbook+and+Guide"
-          target="_blank"
-        >
-          Let&apos;s Go!
-        </Button>
-      </Box>
-    </Flex>
-  );
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
 }
 
-export default Home;
+export default function Home() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || isLoading) return;
+
+    const userMessage: Message = { id: Date.now().toString(), role: 'user', content: input };
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    setInput('');
+    setIsLoading(true);
+
+    const assistantId = (Date.now() + 1).toString();
+    setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: updatedMessages }),
+      });
+
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') break;
+            try {
+              const parsed = JSON.parse(data);
+              const text = parsed.choices?.[0]?.delta?.content || '';
+              if (text) {
+                setMessages(prev =>
+                  prev.map(m => m.id === assistantId ? { ...m, content: m.content + text } : m)
+                );
+              }
+            } catch {}
+          }
+        }
+      }
+    } catch (err) {
+      setMessages(prev =>
+        prev.map(m => m.id === assistantId ? { ...m, content: 'Error: Could not connect to AI.' } : m)
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleNewChat = () => {
+    setMessages([]);
+    setInput('');
+  };
+
+  return (
+    <div className="flex h-screen bg-surface overflow-hidden">
+      <Sidebar onNewChat={handleNewChat} />
+
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 overflow-y-auto">
+          <div className="max-w-[680px] mx-auto w-full px-4">
+            {messages.length === 0 ? (
+              <div className="h-full min-h-[calc(100vh-140px)] flex flex-col justify-center">
+                <EmptyState onSuggestion={setInput} />
+              </div>
+            ) : (
+              <div className="py-8 divide-y divide-gray-100">
+                {messages.map((m) => (
+                  <ChatMessage key={m.id} role={m.role} content={m.content} />
+                ))}
+                {isLoading && (
+                  <div className="flex gap-4 py-6">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center">
+                      <span className="flex gap-0.5">
+                        {[0, 1, 2].map((i) => (
+                          <span
+                            key={i}
+                            className="w-1.5 h-1.5 rounded-full bg-rakuten-purple animate-bounce"
+                            style={{ animationDelay: `${i * 0.15}s` }}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <div ref={bottomRef} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-shrink-0">
+          <div className="max-w-[680px] mx-auto w-full">
+            <ChatInput
+              input={input}
+              onInputChange={(v: string) => setInput(v)}
+              onSubmit={handleSubmit}
+              isLoading={isLoading}
+            />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

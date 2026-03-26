@@ -42,7 +42,10 @@
   },
   "dependencies": {
     "@rakuten-rewards/next": "^2.13.4",
-    "@rakuten-rewards/uikit": "^5.3.1"
+    "@rakuten-rewards/uikit": "^5.3.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.7.0",
+    "tailwindcss": "^4.2.2"
   },
   "resolutions": {
     "babel-preset-current-node-syntax": "1.0.0"
