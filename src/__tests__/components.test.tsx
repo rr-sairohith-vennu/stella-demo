@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/aria-role */
 import { render } from '@rakuten-rewards/next-dev-tools/tests';
 import ChatMessage from '../components/ChatMessage';
 import EmptyState from '../components/EmptyState';
@@ -23,7 +24,7 @@ describe('ChatMessage', () => {
 
 describe('EmptyState', () => {
   it('renders with suggestions', () => {
-    const { container, getByText } = render(<EmptyState onSuggestion={() => {}} />);
+    const { container, getByText } = render(<EmptyState onSuggestion={jest.fn()} />);
     expect(container).toBeTruthy();
     expect(getByText(/Stella/));
   });
@@ -38,7 +39,7 @@ describe('EmptyState', () => {
 
 describe('Sidebar', () => {
   it('renders with new chat button', () => {
-    const { container } = render(<Sidebar onNewChat={() => {}} />);
+    const { container } = render(<Sidebar onNewChat={jest.fn()} />);
     expect(container).toBeTruthy();
   });
 
@@ -53,22 +54,14 @@ describe('Sidebar', () => {
 describe('ChatInput', () => {
   it('renders with empty input', () => {
     const { container } = render(
-      <ChatInput input="" onInputChange={() => {}} onSubmit={() => {}} isLoading={false} />,
+      <ChatInput input="" onInputChange={jest.fn()} onSubmit={jest.fn()} isLoading={false} />,
     );
     expect(container).toBeTruthy();
   });
 
   it('renders with loading state', () => {
     const { container } = render(
-      <ChatInput input="test" onInputChange={() => {}} onSubmit={() => {}} isLoading={true} />,
-    );
-    expect(container).toBeTruthy();
-  });
-
-  it('calls onInputChange on input', () => {
-    const onInputChange = jest.fn();
-    const { container } = render(
-      <ChatInput input="" onInputChange={onInputChange} onSubmit={() => {}} isLoading={false} />,
+      <ChatInput input="test" onInputChange={jest.fn()} onSubmit={jest.fn()} isLoading />,
     );
     expect(container).toBeTruthy();
   });

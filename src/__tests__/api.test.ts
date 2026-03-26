@@ -1,3 +1,4 @@
+/* eslint-disable no-underscore-dangle */
 import { createMocks } from 'node-mocks-http';
 import healthcheck from '../pages/api/healthcheck';
 import readiness from '../pages/api/readiness';
