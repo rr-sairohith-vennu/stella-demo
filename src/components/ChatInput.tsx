@@ -1,6 +1,4 @@
 import { useRef, useEffect } from 'react';
-import { ArrowUp } from 'lucide-react';
-import clsx from 'clsx';
 
 interface ChatInputProps {
   input: string;
@@ -22,9 +20,7 @@ export default function ChatInput({ input, onInputChange, onSubmit, isLoading }:
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (input.trim() && !isLoading) {
-        onSubmit(e as unknown as React.FormEvent);
-      }
+      if (input.trim() && !isLoading) onSubmit(e as unknown as React.FormEvent);
     }
   };
 
@@ -45,10 +41,10 @@ export default function ChatInput({ input, onInputChange, onSubmit, isLoading }:
         <button
           type='submit'
           disabled={!canSubmit}
-          className={clsx('flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center', canSubmit ? 'bg-rakuten-purple text-white' : 'bg-gray-100 text-gray-300 cursor-not-allowed')}
+          className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${canSubmit ? 'bg-rakuten-purple text-white' : 'bg-gray-100 text-gray-300 cursor-not-allowed'}`}
           aria-label='Send message'
         >
-          <ArrowUp className='w-4 h-4' />
+          <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><line x1='12' y1='19' x2='12' y2='5'/><polyline points='5 12 12 5 19 12'/></svg>
         </button>
       </form>
       <p className='text-center text-xs text-gray-400 mt-2'>Stella may make mistakes. Verify important research insights.</p>

@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Plus, MessageSquare, Sparkles } from 'lucide-react';
-import clsx from 'clsx';
 
 interface SidebarProps {
   onNewChat: () => void;
@@ -16,21 +14,16 @@ const EXAMPLE_CHATS = [
 export default function Sidebar({ onNewChat }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   return (
-    <aside className={clsx('flex flex-col h-full bg-white border-r border-gray-100 transition-all duration-200 flex-shrink-0', collapsed ? 'w-14' : 'w-64')}>
+    <aside className={`flex flex-col h-full bg-white border-r border-gray-100 transition-all duration-200 flex-shrink-0 ${collapsed ? 'w-14' : 'w-64'}`}>
       <div className='flex items-center justify-between px-3 py-4 border-b border-gray-100'>
-        {!collapsed && (
-          <div className='flex items-center gap-2'>
-            <Sparkles className='w-5 h-5 text-rakuten-purple' />
-            <span className='font-semibold text-gray-900 text-sm'>Stella</span>
-          </div>
-        )}
-        <button onClick={() => setCollapsed(!collapsed)} className={clsx('p-1.5 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100', collapsed && 'mx-auto')} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          {collapsed ? <PanelLeftOpen className='w-4 h-4' /> : <PanelLeftClose className='w-4 h-4' />}
+        {!collapsed && <span className='font-semibold text-gray-900 text-sm'>✦ Stella</span>}
+        <button onClick={() => setCollapsed(!collapsed)} className={`p-1.5 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 ${collapsed ? 'mx-auto' : ''}`} aria-label={collapsed ? 'Expand' : 'Collapse'}>
+          <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><rect x='3' y='3' width='18' height='18' rx='2'/><line x1='9' y1='3' x2='9' y2='21'/></svg>
         </button>
       </div>
       <div className='px-2 py-3'>
-        <button onClick={onNewChat} className={clsx('w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-rakuten-purple text-white hover:bg-rakuten-purple-dark', collapsed && 'justify-center px-0')}>
-          <Plus className='w-4 h-4 flex-shrink-0' />
+        <button onClick={onNewChat} className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium bg-rakuten-purple text-white hover:bg-rakuten-purple-dark ${collapsed ? 'justify-center px-0' : ''}`}>
+          <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>
           {!collapsed && <span>New chat</span>}
         </button>
       </div>
@@ -41,7 +34,6 @@ export default function Sidebar({ onNewChat }: SidebarProps) {
             {EXAMPLE_CHATS.map((chat) => (
               <li key={chat.id}>
                 <button className='w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 text-left'>
-                  <MessageSquare className='w-3.5 h-3.5 flex-shrink-0 text-gray-400' />
                   <span className='truncate'>{chat.title}</span>
                 </button>
               </li>
@@ -49,11 +41,7 @@ export default function Sidebar({ onNewChat }: SidebarProps) {
           </ul>
         </nav>
       )}
-      {!collapsed && (
-        <div className='px-4 py-3 border-t border-gray-100'>
-          <p className='text-xs text-gray-400'>Rakuten Design Team</p>
-        </div>
-      )}
+      {!collapsed && <div className='px-4 py-3 border-t border-gray-100'><p className='text-xs text-gray-400'>Rakuten Design Team</p></div>}
     </aside>
   );
 }

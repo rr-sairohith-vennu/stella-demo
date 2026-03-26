@@ -1,6 +1,3 @@
-import clsx from 'clsx';
-import { Sparkles, User } from 'lucide-react';
-
 interface ChatMessageProps {
   role: 'user' | 'assistant';
   content: string;
@@ -9,15 +6,15 @@ interface ChatMessageProps {
 export default function ChatMessage({ role, content }: ChatMessageProps) {
   const isAssistant = role === 'assistant';
   return (
-    <div className={clsx('flex gap-4 py-6', isAssistant ? 'items-start' : 'items-start justify-end')}>
+    <div className={`flex gap-4 py-6 ${isAssistant ? 'items-start' : 'items-start justify-end'}`}>
       {isAssistant && (
         <div className='flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center mt-0.5'>
-          <Sparkles className='w-4 h-4 text-rakuten-purple' />
+          <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' className='text-rakuten-purple'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg>
         </div>
       )}
-      <div className={clsx('max-w-[560px] text-sm leading-relaxed', isAssistant ? 'text-gray-800' : 'bg-white border border-gray-200 rounded-2xl px-4 py-3 text-gray-800 shadow-sm')}>
+      <div className={`max-w-[560px] text-sm leading-relaxed ${isAssistant ? 'text-gray-800' : 'bg-white border border-gray-200 rounded-2xl px-4 py-3 text-gray-800 shadow-sm'}`}>
         {isAssistant ? (
-          <div className='prose prose-sm max-w-none'>
+          <div>
             {content.split('\n').map((line, i) => (
               <p key={i} className={line === '' ? 'mt-3' : ''}>{line}</p>
             ))}
@@ -26,7 +23,7 @@ export default function ChatMessage({ role, content }: ChatMessageProps) {
       </div>
       {!isAssistant && (
         <div className='flex-shrink-0 w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center mt-0.5'>
-          <User className='w-4 h-4 text-gray-500' />
+          <svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' className='text-gray-500'><path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/><circle cx='12' cy='7' r='4'/></svg>
         </div>
       )}
     </div>
