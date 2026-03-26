@@ -78,24 +78,24 @@ export default function Home() {
   };
 
   return (
-    <div className='flex h-screen bg-surface overflow-hidden'>
+    <div className="flex h-screen bg-surface overflow-hidden">
       <Sidebar onNewChat={() => { setMessages([]); setInput(''); }} />
-      <main className='flex-1 flex flex-col min-w-0 overflow-hidden'>
-        <div className='flex-1 overflow-y-auto'>
-          <div className='max-w-[680px] mx-auto w-full px-4'>
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 overflow-y-auto">
+          <div className="max-w-[680px] mx-auto w-full px-4">
             {messages.length === 0 ? (
-              <div className='h-full min-h-[calc(100vh-140px)] flex flex-col justify-center'>
+              <div className="h-full min-h-[calc(100vh-140px)] flex flex-col justify-center">
                 <EmptyState onSuggestion={setInput} />
               </div>
             ) : (
-              <div className='py-8 divide-y divide-gray-100'>
+              <div className="py-8 divide-y divide-gray-100">
                 {messages.map((m) => <ChatMessage key={m.id} role={m.role} content={m.content} />)}
                 {isLoading && (
-                  <div className='flex gap-4 py-6'>
-                    <div className='flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center'>
-                      <span className='flex gap-0.5'>
+                  <div className="flex gap-4 py-6">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-rakuten-purple-muted flex items-center justify-center">
+                      <span className="flex gap-0.5">
                         {[0, 1, 2].map((i) => (
-                          <span key={i} className='w-1.5 h-1.5 rounded-full bg-rakuten-purple animate-bounce' style={{ animationDelay: `${i * 0.15}s` }} />
+                          <span key={i} className="w-1.5 h-1.5 rounded-full bg-rakuten-purple animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
                         ))}
                       </span>
                     </div>
@@ -106,8 +106,8 @@ export default function Home() {
             )}
           </div>
         </div>
-        <div className='flex-shrink-0'>
-          <div className='max-w-[680px] mx-auto w-full'>
+        <div className="flex-shrink-0">
+          <div className="max-w-[680px] mx-auto w-full">
             <ChatInput input={input} onInputChange={(v: string) => setInput(v)} onSubmit={handleSubmit} isLoading={isLoading} />
           </div>
         </div>
