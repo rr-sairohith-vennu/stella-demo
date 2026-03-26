@@ -5,27 +5,8 @@ import {
   act,
   waitFor,
 } from '@rakuten-rewards/next-dev-tools/tests';
-import { TextDecoder, TextEncoder } from 'util';
 import Home from '../pages/index';
-
-(global as any).TextDecoder = TextDecoder;
-(global as any).TextEncoder = TextEncoder;
-
-const makeStream = (chunks: string[]) => {
-  let i = 0;
-  return {
-    getReader: () => ({
-      read: jest.fn().mockImplementation(async () => {
-        if (i < chunks.length) {
-          const chunk = chunks[i];
-          i += 1;
-          return { done: false, value: new TextEncoder().encode(chunk) };
-        }
-        return { done: true, value: undefined };
-      }),
-    }),
-  };
-};
+import { makeStream } from '../test-utils';
 
 const mockFetch = (body: any, ok = true, status = 200) => {
   (global as any).fetch = jest.fn().mockResolvedValue({
