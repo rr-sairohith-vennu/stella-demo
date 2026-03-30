@@ -393,7 +393,7 @@ jobs:
             echo ${{ secrets.GH_PAT }} > $WORKSPACE/.pat
 
       - name: Test image
-        uses: brpaz/structure-tests-action@v1.1.2
+        uses: brpaz/structure-tests-action@1.4.0
         with:
           image: ${{ steps.build.outputs.IMAGE_NAME }}
           configFile: ci/test-Dockerfile.yml
